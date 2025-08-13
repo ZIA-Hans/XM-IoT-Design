@@ -1,0 +1,26 @@
+{
+  "name": "iot-cross-ui-example",
+  "version": "1.0.0", 
+  "description": "IoT Cross UI 示例应用",
+  "main": "react-native.tsx",
+  "scripts": {
+    "start": "react-native start",
+    "android": "react-native run-android",
+    "ios": "react-native run-ios",
+    "web": "webpack serve --config ../webpack.config.js --mode development",
+    "build:web": "webpack --config ../webpack.config.js --mode production"
+  },
+  "dependencies": {
+    "react": "^18.2.0",
+    "react-native": "^0.72.0",
+    "react-dom": "^18.2.0"
+  },
+  "devDependencies": {
+    "@babel/core": "^7.23.0",
+    "@babel/preset-env": "^7.23.0",
+    "@babel/preset-react": "^7.22.0",
+    "@babel/preset-typescript": "^7.23.0",
+    "metro": "^0.80.0",
+    "metro-config": "^0.80.0"
+  }
+}
