@@ -2,16 +2,17 @@
   "name": "iot-cross-ui",
   "version": "1.0.0",
   "description": "一套代码适配React和React Native的跨端组件库",
-  "main": "dist/react-native/index.js",
+  "main": "./dist/module/index.js",
   "module": "dist/web/index.js",
-  "types": "dist/types/index.d.ts",
+  "types": "./dist/typescript/index.d.ts",
   "exports": {
     ".": {
-      "react-native": "./dist/react-native/index.js",
+      "react-native": "./dist/module/index.js",
       "default": "./dist/web/index.js"
     }
   },
   "files": [
+    "src",
     "dist/",
     "src/",
     "README.md"
@@ -20,14 +21,15 @@
     "dev": "concurrently \"npm run dev:web\" \"npm run dev:rn\"",
     "dev:web": "webpack serve --config webpack.config.js --mode development",
     "dev:rn": "npx react-native start",
-    "build": "npm run clean && npm run build:types && npm run build:web && npm run build:rn",
+    "build": "npm run clean && npm run build:rn && npm run build:types && npm run build:web",
     "build:web": "webpack --config webpack.config.js --mode production",
-    "build:rn": "node scripts/build-rn.js",
-    "build:types": "tsc --emitDeclarationOnly --outDir dist/types",
+    "build:rn": "npx bob build",
+    "build:types": "tsc --emitDeclarationOnly --outDir dist/typescript",
     "clean": "rimraf dist",
     "test": "jest",
     "lint": "eslint src --ext .ts,.tsx",
-    "type-check": "tsc --noEmit"
+    "type-check": "tsc --noEmit",
+    "prepare": "npm run build"
   },
   "peerDependencies": {
     "react": ">=16.8.0",
@@ -41,12 +43,12 @@
     "@babel/preset-env": "^7.23.0",
     "@babel/preset-react": "^7.22.0",
     "@babel/preset-typescript": "^7.23.0",
-    "@types/react": "^18.2.0",
-    "@types/react-native": "^0.72.0",
     "@react-native-community/eslint-config": "^3.2.0",
     "@testing-library/jest-native": "^5.4.0",
     "@testing-library/react-native": "^12.4.0",
     "@types/jest": "^29.5.0",
+    "@types/react": "^18.2.0",
+    "@types/react-native": "^0.72.0",
     "@typescript-eslint/eslint-plugin": "^6.7.0",
     "@typescript-eslint/parser": "^6.7.0",
     "babel-loader": "^9.1.0",
@@ -63,6 +65,7 @@
     "react": "^18.2.0",
     "react-dom": "^18.2.0",
     "react-native": "^0.72.0",
+    "react-native-builder-bob": "^0.40.13",
     "rimraf": "^5.0.0",
     "style-loader": "^3.3.0",
     "typescript": "^5.2.0",
@@ -78,5 +81,16 @@
     "typescript"
   ],
   "author": "Your Name",
-  "license": "MIT"
+  "license": "MIT",
+  "react-native-builder-bob": {
+    "source": "src",
+    "output": "dist",
+    "targets": [
+      "module"
+    ]
+  },
+  "eslintIgnore": [
+    "node_modules/",
+    "dist/"
+  ]
 }

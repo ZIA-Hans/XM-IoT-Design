@@ -1,5 +1,4 @@
 const path = require('path');
-const webpack = require('webpack');
 const HtmlWebpackPlugin = require('html-webpack-plugin');
 
 module.exports = (env, argv) => {
@@ -7,26 +6,23 @@ module.exports = (env, argv) => {
   
   return {
     entry: isProduction ? './src/index.ts' : './example/web.tsx',
+    experiments: {
+      outputModule: true,
+    },
     output: {
       path: path.resolve(__dirname, 'dist/web'),
       filename: isProduction ? '[name].[contenthash].js' : '[name].js',
-      library: 'IotCrossUI',
-      libraryTarget: 'umd',
+      library: {
+        type: 'module',
+      },
       clean: true,
     },
     resolve: {
       alias: {
         'react-native$': 'react-native-web',
         '@': path.resolve(__dirname, 'src'),
-
       },
       extensions: ['.web.tsx', '.web.ts', '.web.js', '.tsx', '.ts', '.js'],
-      fallback: {
-        // 为Node.js模块提供浏览器兼容的polyfill或禁用
-        'path': false,
-        'fs': false,
-        'crypto': false,
-      },
     },
     module: {
       rules: [
@@ -37,7 +33,7 @@ module.exports = (env, argv) => {
             loader: 'babel-loader',
             options: {
               presets: [
-                '@babel/preset-env',
+                ['@babel/preset-env', { modules: false }],
                 '@babel/preset-react',
                 '@babel/preset-typescript',
               ],
@@ -55,19 +51,6 @@ module.exports = (env, argv) => {
       ],
     },
     plugins: [
-      // 忽略React Native专用模块，避免构建错误
-      new webpack.IgnorePlugin({
-        resourceRegExp: /^@react-native-async-storage\/async-storage$/,
-      }),
-      new webpack.IgnorePlugin({
-        resourceRegExp: /^react-native-safe-area-context$/,
-      }),
-      new webpack.IgnorePlugin({
-        resourceRegExp: /^react-native-share$/,
-      }),
-      new webpack.IgnorePlugin({
-        resourceRegExp: /^expo-haptics$/,
-      }),
       ...(isProduction ? [] : [
         new HtmlWebpackPlugin({
           template: './public/index.html',
