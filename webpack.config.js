@@ -6,15 +6,17 @@ module.exports = (env, argv) => {
   
   return {
     entry: isProduction ? './src/index.ts' : './example/web.tsx',
-    experiments: {
+    experiments: isProduction ? {
       outputModule: true,
-    },
+    } : {},
     output: {
       path: path.resolve(__dirname, 'dist/web'),
       filename: isProduction ? '[name].[contenthash].js' : '[name].js',
-      library: {
-        type: 'module',
-      },
+      ...(isProduction ? {
+        library: {
+          type: 'module',
+        },
+      } : {}),
       clean: true,
     },
     resolve: {
