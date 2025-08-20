@@ -10,10 +10,6 @@
       "react-native": "./dist/module/index.js",
       "import": "./dist/web/index.js",
       "default": "./dist/web/index.js"
-    },
-    "./Button": {
-      "import": "./dist/web/Button/index.js",
-      "default": "./dist/web/Button/index.js"
     }
   },
   "files": [
@@ -76,17 +72,16 @@
     "webpack": "^5.88.0",
     "webpack-cli": "^5.1.0",
     "webpack-dev-server": "^4.15.0"
-  },  
+  },
   "keywords": [
     "react",
     "react-native",
     "cross-platform",
     "button",
     "ui-component",
-    "typescript",
-    "mvp"
+    "typescript"
   ],
-  "author": "Your Name",
+  "author": "ZIA-Hans",
   "license": "MIT",
   "react-native-builder-bob": {
     "source": "src",
