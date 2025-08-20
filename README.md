@@ -1,525 +1,211 @@
-# IoT Cross UI
+# IoT Cross UI - MVP版本
 
-一套代码适配React和React Native的跨端组件库
+一个支持React和React Native的跨端Button组件库。
 
-## 🚀 特性
+## ✨ 特性
 
-- **🎯 真正跨端**: 一套代码同时支持Web和React Native，无需额外配置
-- **📱 轻量高效**: 核心库仅31行代码，零外部依赖，打包体积极小
-- **🎨 完整主题**: 内置浅色/深色主题，支持完全自定义
-- **💪 TypeScript**: 完整的类型支持和智能提示
-- **⚡ 开箱即用**: 无需复杂配置，安装即可使用
-- **🔧 现代化**: 基于React Native Web + Webpack实现
+- 🚀 **跨端支持**: 一套代码同时支持React和React Native
+- 🎨 **多种样式**: 支持primary、secondary、success、warning、error等变体
+- 📱 **响应式设计**: 支持小、中、大三种尺寸
+- ♿ **无障碍访问**: 内置accessibility支持
+- 🎯 **TypeScript**: 完整的TypeScript类型支持
+- 🔧 **易于使用**: 简单的API设计
 
 ## 📦 安装
 
 ```bash
 npm install iot-cross-ui
-# 或
+# or
 yarn add iot-cross-ui
 ```
 
-> **注意**: 本库已经内置了所有必要依赖，无需安装额外的第三方库
+## 🚀 快速开始
 
-## 🎯 快速开始
-
-### Web端使用
+### React Native
 
 ```tsx
-import React, { useState } from 'react';
-import { 
-  ThemeProvider, 
-  defaultTheme, 
-  darkTheme, 
-  Button, 
-  Text, 
-  View, 
-  Card 
-} from 'iot-cross-ui';
+import React from 'react';
+import { View } from 'react-native';
+import { Button } from 'iot-cross-ui';
 
-function App() {
-  const [isDark, setIsDark] = useState(false);
-  const theme = isDark ? darkTheme : defaultTheme;
-
+export default function App() {
   return (
-    <ThemeProvider theme={theme}>
-      <View padding="lg" style={{ minHeight: '100vh' }}>
-        <Card elevation={2} padding="lg">
-          <Text variant="h1" style={{ textAlign: 'center' }}>
-            IoT Cross UI
-          </Text>
-          <Text variant="body1" color="textSecondary" style={{ textAlign: 'center' }}>
-            跨端组件库示例
-          </Text>
-          
-          <Button 
-            title={isDark ? '切换到浅色主题' : '切换到深色主题'}
-            onPress={() => setIsDark(!isDark)}
-            variant="primary"
-            style={{ marginTop: 20 }}
-          />
-        </Card>
-      </View>
-    </ThemeProvider>
-  );
-}
-
-export default App;
-```
-
-### React Native端使用
-
-```tsx
-import React, { useState } from 'react';
-import { 
-  ThemeProvider, 
-  defaultTheme, 
-  darkTheme, 
-  Button, 
-  Text, 
-  View, 
-  Card 
-} from 'iot-cross-ui';
-
-const App = () => {
-  const [isDark, setIsDark] = useState(false);
-  const theme = isDark ? darkTheme : defaultTheme;
-
-  return (
-    <ThemeProvider theme={theme}>
-      <View padding="lg" style={{ flex: 1, justifyContent: 'center' }}>
-        <Card elevation={2} padding="lg">
-          <Text variant="h1" style={{ textAlign: 'center' }}>
-            IoT Cross UI
-          </Text>
-          <Text variant="body1" color="textSecondary" style={{ textAlign: 'center' }}>
-            跨端组件库示例
-          </Text>
-          
-          <Button 
-            title={isDark ? '切换到浅色主题' : '切换到深色主题'}
-            onPress={() => setIsDark(!isDark)}
-            variant="primary"
-            style={{ marginTop: 20 }}
-          />
-        </Card>
-      </View>
-    </ThemeProvider>
-  );
-};
-
-export default App;
-```
-
-## 🧩 组件API
-
-### Button 按钮
-
-支持多种变体、尺寸和状态的按钮组件
-
-```tsx
-<Button 
-  title="按钮文字"
-  onPress={() => {}}
-  variant="primary"    // 'primary' | 'secondary' | 'success' | 'warning' | 'error'
-  size="medium"        // 'small' | 'medium' | 'large'
-  disabled={false}     // 禁用状态
-  loading={false}      // 加载状态
-  fullWidth={false}    // 全宽度
-  icon={<Icon />}      // 图标
-/>
-```
-
-### Text 文本
-
-支持多种排版变体和颜色的文本组件
-
-```tsx
-<Text 
-  variant="body1"      // 'h1' | 'h2' | 'h3' | 'body1' | 'body2' | 'caption'
-  color="text"         // 主题颜色键名或自定义颜色值
-  weight="regular"     // 'regular' | 'medium' | 'bold'
-  style={{ textAlign: 'center' }}
->
-  文本内容
-</Text>
-```
-
-### View 视图容器
-
-支持语义化间距和背景色的容器组件
-
-```tsx
-<View
-  padding="md"         // 'xs' | 'sm' | 'md' | 'lg' | 'xl' | number
-  margin="sm"          // 'xs' | 'sm' | 'md' | 'lg' | 'xl' | number
-  background="surface" // 主题颜色键名或自定义颜色值
-  borderRadius="lg"    // 'xs' | 'sm' | 'md' | 'lg' | 'xl' | number
->
-  {children}
-</View>
-```
-
-### Card 卡片
-
-支持阴影和边框的卡片容器
-
-```tsx
-<Card 
-  variant="elevated"   // 'elevated' | 'outlined'
-  elevation={2}        // 阴影高度 (仅Web端)
-  padding="md"         // 内边距
->
-  卡片内容
-</Card>
-```
-
-### Input 输入框
-
-支持标签、错误提示和多种变体的输入组件
-
-```tsx
-<Input
-  label="用户名"           // 标签文本
-  value={value}
-  onChangeText={setValue}
-  placeholder="请输入用户名"
-  variant="outlined"      // 'outlined' | 'filled'
-  size="medium"           // 'small' | 'medium' | 'large'
-  error="用户名不能为空"    // 错误提示 (string) 或错误状态 (boolean)
-  disabled={false}
-  multiline={false}       // 多行输入
-  secureTextEntry={false} // 密码输入
-  keyboardType="default"  // 键盘类型
-/>
-```
-
-## 🎨 主题系统
-
-### 使用预设主题
-
-```tsx
-import { ThemeProvider, defaultTheme, darkTheme, useTheme } from 'iot-cross-ui';
-
-// 在应用根部使用ThemeProvider
-<ThemeProvider theme={darkTheme}>
-  <App />
-</ThemeProvider>
-
-// 在组件中使用主题
-function MyComponent() {
-  const theme = useTheme();
-  
-  return (
-    <View style={{ backgroundColor: theme.colors.background }}>
-      <Text style={{ color: theme.colors.text }}>
-        使用主题颜色
-      </Text>
+    <View style={{ flex: 1, justifyContent: 'center', padding: 20 }}>
+      <Button
+        title="点击我"
+        onPress={() => alert('按钮被点击了!')}
+        variant="primary"
+      />
     </View>
   );
 }
 ```
 
-### 主题结构
+### React Web
 
-```typescript
-interface Theme {
-  colors: {
-    // 主要颜色
-    primary: string;
-    secondary: string;
-    success: string;
-    warning: string;
-    error: string;
-    
-    // 背景颜色
-    background: string;
-    surface: string;
-    
-    // 文本颜色
-    text: string;
-    textSecondary: string;
-    
-    // 其他
-    border: string;
-    disabled: string;
-    shadow: string;
-    white: string;
-  };
-  spacing: {
-    xs: 4, sm: 8, md: 16, lg: 24, xl: 32
-  };
-  borderRadius: {
-    xs: 2, sm: 4, md: 8, lg: 12, xl: 16
-  };
-  typography: {
-    h1: { fontSize: 32, fontWeight: 'bold' };
-    h2: { fontSize: 28, fontWeight: 'bold' };
-    h3: { fontSize: 24, fontWeight: 'bold' };
-    body1: { fontSize: 16, fontWeight: 'normal' };
-    body2: { fontSize: 14, fontWeight: 'normal' };
-    caption: { fontSize: 12, fontWeight: 'normal' };
-  };
+```tsx
+import React from 'react';
+import { Button } from 'iot-cross-ui';
+
+export default function App() {
+  return (
+    <div style={{ padding: '20px' }}>
+      <Button
+        title="点击我"
+        onPress={() => alert('按钮被点击了!')}
+        variant="primary"
+      />
+    </div>
+  );
 }
 ```
 
-### 自定义主题
+## 📖 API 文档
+
+### Button 组件
+
+#### Props
+
+| 属性 | 类型 | 默认值 | 描述 |
+|------|------|--------|------|
+| `title` | `string` | - | 按钮文本 |
+| `onPress` | `() => void` | - | 点击回调函数 |
+| `variant` | `'primary' \| 'secondary' \| 'success' \| 'warning' \| 'error'` | `'primary'` | 按钮变体 |
+| `size` | `'small' \| 'medium' \| 'large'` | `'medium'` | 按钮尺寸 |
+| `disabled` | `boolean` | `false` | 是否禁用 |
+| `loading` | `boolean` | `false` | 是否显示加载状态 |
+| `fullWidth` | `boolean` | `false` | 是否全宽显示 |
+| `icon` | `React.ReactNode` | - | 图标组件 |
+| `style` | `ViewStyle` | - | 自定义样式 |
+| `testID` | `string` | - | 测试ID |
+
+#### 示例
 
 ```tsx
-import { ThemeProvider, defaultTheme } from 'iot-cross-ui';
+import { Button } from 'iot-cross-ui';
 
-const customTheme = {
-  ...defaultTheme,
-  colors: {
-    ...defaultTheme.colors,
-    primary: '#FF6B35',
-    secondary: '#F7931E',
-  }
-};
+// 基础用法
+<Button title="确认" onPress={() => {}} />
 
-<ThemeProvider theme={customTheme}>
-  <App />
-</ThemeProvider>
+// 不同变体
+<Button title="Primary" variant="primary" onPress={() => {}} />
+<Button title="Success" variant="success" onPress={() => {}} />
+<Button title="Warning" variant="warning" onPress={() => {}} />
+<Button title="Error" variant="error" onPress={() => {}} />
+
+// 不同尺寸
+<Button title="Small" size="small" onPress={() => {}} />
+<Button title="Medium" size="medium" onPress={() => {}} />
+<Button title="Large" size="large" onPress={() => {}} />
+
+// 特殊状态
+<Button title="Loading..." loading={true} onPress={() => {}} />
+<Button title="Disabled" disabled={true} onPress={() => {}} />
+<Button title="Full Width" fullWidth={true} onPress={() => {}} />
 ```
 
-## 🛠 工具函数
+## 🛠️ 开发
 
-### 平台检测
+### 环境要求
 
-简洁的平台检测工具，帮助您编写跨平台代码
+- Node.js >= 16
+- React >= 16.8.0
+- React Native >= 0.60.0 (for React Native projects)
 
-```tsx
-import { platformUtils, platformSelect } from 'iot-cross-ui';
-
-// 检测当前平台
-console.log(platformUtils.isWeb);     // true/false
-console.log(platformUtils.isIOS);     // true/false  
-console.log(platformUtils.isAndroid); // true/false
-console.log(platformUtils.current);   // 'web' | 'ios' | 'android'
-
-// 平台特定值选择
-const styles = platformSelect({
-  web: { cursor: 'pointer' },
-  ios: { shadowOffset: { width: 0, height: 2 } },
-  android: { elevation: 4 },
-  default: { opacity: 0.8 }
-});
-```
-
-## 🏗 库的工作原理
-
-### 核心架构
-
-IoT Cross UI基于以下核心技术实现真正的跨平台：
-
-1. **React Native Web**: 将React Native组件转译为Web兼容的组件
-2. **条件平台检测**: 运行时检测平台并应用对应样式
-3. **统一API设计**: 所有组件都提供一致的API接口
-4. **智能样式处理**: 自动处理平台特定的样式属性
-
-### 构建系统
-
-```
-源码 (src/)
-├── components/     # 跨平台组件
-├── theme/         # 主题系统  
-├── utils/         # 工具函数
-└── types/         # 类型定义
-
-构建产物 (dist/)
-├── web/           # Web端构建产物 (通过Webpack)
-├── react-native/  # RN端构建产物 (通过TypeScript)
-└── types/         # 类型声明文件
-```
-
-### 跨平台实现原理
-
-1. **统一组件接口**: 所有组件都基于React Native的API设计
-2. **样式适配**: 使用条件判断处理平台特定样式
-   ```tsx
-   // 自动处理Web端专用样式
-   const webStyles = platformUtils.isWeb ? {
-     outline: 'none',
-     transition: 'all 0.2s ease'
-   } : {};
-   ```
-3. **构建时优化**: Webpack自动处理模块替换和代码分割
-
-## ⚠️ 重要注意事项
-
-### 1. 样式兼容性
-
-- **Web专用样式**: `boxShadow`, `outline`, `transition`等仅在Web端生效
-- **RN专用样式**: `elevation`, `shadowOffset`等仅在移动端生效
-- **解决方案**: 库已自动处理这些差异，无需手动处理
-
-### 2. 平台特定功能
-
-```tsx
-// ✅ 推荐：使用平台检测
-if (platformUtils.isWeb) {
-  // Web端特定逻辑
-} else {
-  // 移动端特定逻辑
-}
-
-// ❌ 不推荐：直接使用Platform.OS
-import { Platform } from 'react-native';
-if (Platform.OS === 'web') { ... }
-```
-
-### 3. 第三方依赖
-
-- **避免**: 使用平台特定的第三方库
-- **推荐**: 使用库提供的跨平台工具函数
-- **原因**: 本库已移除所有外部依赖，保证轻量和稳定
-
-### 4. 开发调试
+### 本地开发
 
 ```bash
-# 开发时同时启动两端进行测试
-npm run dev        # 同时启动Web和RN开发服务器
-npm run dev:web    # 仅Web端 (http://localhost:3001)
-npm run dev:rn     # 仅RN端
+# 克隆仓库
+git clone https://github.com/your-username/iot-cross-ui.git
 
-# 构建前测试
-npm run build      # 构建所有平台
-npm run test       # 运行测试
+# 安装依赖
+cd iot-cross-ui
+npm install
+
+# 启动开发环境
+npm run dev
 ```
 
-## 🎯 最佳实践
+### 构建
 
-### 1. 组件使用
+```bash
+# 构建所有平台的库文件
+npm run build
 
+# 单独构建Web版本 (Rollup)
+npm run build:web
+
+# 单独构建React Native版本
+npm run build:rn
+
+# 生成TypeScript类型声明
+npm run build:types
+
+# 类型检查
+npm run type-check
+
+# 代码检查
+npm run lint
+```
+
+## 🎯 MVP版本说明
+
+这是IoT Cross UI的最小可行产品（MVP）版本，专注于验证跨端Button组件的可行性。
+
+### 包含功能
+
+- ✅ Button组件
+- ✅ 跨端支持（React + React Native）
+- ✅ 多种样式变体
+- ✅ 响应式尺寸
+- ✅ 加载和禁用状态
+- ✅ TypeScript支持
+
+### MVP版本特点
+
+- 🚀 **极简架构** - 只保留核心Button组件
+- 📦 **无测试依赖** - 为了减少复杂性，暂时移除了单元测试
+- ⚡ **快速验证** - 专注于功能验证而非完整的测试覆盖
+- 🔧 **Rollup构建** - 使用Rollup进行Web端生产构建，生成优化的多种格式bundle
+
+### 构建产物
+
+Web端构建支持按需加载，自动生成优化的ES模块：
+- **主入口** (`dist/web/index.js`) - 全量导出入口 (~129B)
+- **Button组件** (`dist/web/Button/index.js`) - Button组件完整代码 (~6.6KB)
+
+### 使用方式
+
+**全量导入**
 ```tsx
-// ✅ 推荐：使用语义化属性
-<View padding="md" background="surface">
-  <Text variant="h2" color="primary">标题</Text>
-</View>
-
-// ❌ 避免：直接写样式值
-<View style={{ padding: 16, backgroundColor: '#F8F9FA' }}>
-  <Text style={{ fontSize: 28, color: '#007AFF' }}>标题</Text>
-</View>
+import { Button } from 'iot-cross-ui';
 ```
 
-### 2. 主题使用
-
+**按需导入（推荐）**
 ```tsx
-// ✅ 推荐：使用主题系统
-const theme = useTheme();
-<View style={{ backgroundColor: theme.colors.background }} />
-
-// ✅ 推荐：使用组件的color属性
-<Text color="primary">主色调文本</Text>
-
-// ❌ 避免：硬编码颜色
-<Text style={{ color: '#007AFF' }}>硬编码颜色</Text>
+import { Button } from 'iot-cross-ui/Button';
 ```
 
-### 3. 响应式设计
+### 计划功能（完整版本）
 
-```tsx
-// ✅ 推荐：使用平台检测做响应式
-const styles = {
-  container: {
-    padding: platformUtils.isWeb ? 24 : 16,
-    maxWidth: platformUtils.isWeb ? 1200 : '100%',
-  }
-};
-```
-
-## 📱 实际项目集成
-
-### 在现有React项目中使用
-
-```tsx
-// 1. 安装库
-npm install iot-cross-ui
-
-// 2. 在根组件包装ThemeProvider
-import { ThemeProvider, defaultTheme } from 'iot-cross-ui';
-
-function App() {
-  return (
-    <ThemeProvider theme={defaultTheme}>
-      {/* 现有的应用内容 */}
-    </ThemeProvider>
-  );
-}
-```
-
-### 在现有React Native项目中使用
-
-```tsx
-// 1. 安装库
-npm install iot-cross-ui
-
-// 2. 在App.tsx中使用
-import { ThemeProvider, defaultTheme } from 'iot-cross-ui';
-
-const App = () => {
-  return (
-    <ThemeProvider theme={defaultTheme}>
-      {/* 现有的应用内容 */}
-    </ThemeProvider>
-  );
-};
-```
-
-## 🔧 高级配置
-
-### 自定义Webpack配置 (Web端)
-
-如果需要自定义Web端构建，可以参考项目中的`webpack.config.js`:
-
-```javascript
-module.exports = {
-  resolve: {
-    alias: {
-      'react-native$': 'react-native-web',
-    },
-    extensions: ['.web.tsx', '.web.ts', '.web.js', '.tsx', '.ts', '.js'],
-  },
-  // ... 其他配置
-};
-```
-
-### TypeScript配置
-
-确保`tsconfig.json`包含正确的类型：
-
-```json
-{
-  "compilerOptions": {
-    "moduleResolution": "node",
-    "allowSyntheticDefaultImports": true,
-    "esModuleInterop": true,
-    "jsx": "react-jsx"
-  }
-}
-```
-
-## 🤝 贡献指南
-
-欢迎贡献代码！请遵循以下步骤：
-
-1. Fork本仓库
-2. 创建特性分支: `git checkout -b feature/amazing-feature`
-3. 提交更改: `git commit -m 'Add amazing feature'`
-4. 推送到分支: `git push origin feature/amazing-feature`
-5. 提交Pull Request
+- 🔄 更多UI组件（Input、Text、Card、View等）
+- 🔄 主题系统
+- 🔄 完整的单元测试覆盖
+- 🔄 国际化支持
+- 🔄 动画效果
+- 🔄 更多自定义选项
 
 ## 📄 许可证
 
-MIT License - 详见 [LICENSE](LICENSE) 文件
+MIT License
 
-## 🔗 相关链接
+## 🤝 贡献
 
-- [React Native Web 官方文档](https://necolas.github.io/react-native-web/)
-- [React Native 官方文档](https://reactnative.dev/)
-- [React 官方文档](https://reactjs.org/)
+欢迎提交Issue和Pull Request来改进这个项目。
 
----
+## 📞 联系
 
-**IoT Cross UI** - 让跨平台开发变得简单高效 🚀
+如果有任何问题或建议，请通过以下方式联系：
+
+- GitHub Issues: [提交问题](https://github.com/your-username/iot-cross-ui/issues)
+- Email: your-email@example.com
