@@ -3,8 +3,10 @@ const resolve = require('@rollup/plugin-node-resolve');
 const commonjs = require('@rollup/plugin-commonjs');
 const typescript = require('@rollup/plugin-typescript');
 const babel = require('@rollup/plugin-babel');
+const alias = require('@rollup/plugin-alias');
 const peerDepsExternal = require('rollup-plugin-peer-deps-external');
 const fs = require('fs');
+const path = require('path');
 
 const componentNames = fs
     // 获取所有文件夹及文件
@@ -48,7 +50,12 @@ module.exports = defineConfig([
             sourcemap: true,
         },
         plugins: [
-            peerDepsExternal(), // 将peer dependencies标记为external
+            // 首先处理别名转换，确保 react-native 被转换为 react-native-web
+            alias({
+                entries: [
+                    { find: /^react-native$/, replacement: 'react-native-web' }
+                ]
+            }),
             resolve({
                 browser: true, // 优先使用browser字段
                 preferBuiltins: false,
@@ -76,12 +83,21 @@ module.exports = defineConfig([
                 extensions: ['.js', '.jsx', '.ts', '.tsx'],
             }),
         ],
-        external: [
-            'react',
-            'react-dom',
-            'react-native',
-            'react-native-web',
-        ],
+        external: (id) => {
+            // React相关依赖由消费项目提供
+            if (id === 'react' || id === 'react-dom') {
+                return true;
+            }
+            // react-native-web现在是peerDependency，由消费项目提供
+            if (id === 'react-native-web' || id.startsWith('react-native-web/')) {
+                return true;
+            }
+            // react-native应该被alias转换，但如果没转换成功则external
+            if (id === 'react-native' || id.startsWith('react-native/')) {
+                return true;
+            }
+            return false;
+        },
     },
     // CommonJS build
     //   {
