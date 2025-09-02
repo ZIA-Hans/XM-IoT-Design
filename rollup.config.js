@@ -92,10 +92,8 @@ module.exports = defineConfig([
             if (id === 'react-native-web' || id.startsWith('react-native-web/')) {
                 return true;
             }
-            // react-native应该被alias转换，但如果没转换成功则external
-            if (id === 'react-native' || id.startsWith('react-native/')) {
-                return true;
-            }
+            // 移除对react-native的external标记，让它通过alias转换为react-native-web
+            // 转换后的react-native-web会被上面的规则标记为external
             return false;
         },
     },

@@ -1,6 +1,6 @@
 {
   "name": "iot-cross-ui",
-  "version": "1.0.0",
+  "version": "0.0.1",
   "description": "一套代码适配React和React Native的跨端组件库MVP版本",
   "main": "./dist/module/index.js",
   "module": "dist/web/index.js",
