@@ -170,20 +170,16 @@ npm run lint
 
 ### 构建产物
 
-Web端构建支持按需加载，自动生成优化的ES模块：
-- **主入口** (`dist/web/index.js`) - 全量导出入口 (~129B)
+Web端构建自动生成ES模块：
+- **主入口** (`dist/web/index.js`) - 统一导出组件 (~129B)
 - **Button组件** (`dist/web/Button/index.js`) - Button组件完整代码 (~6.6KB)
 
 ### 使用方式
 
-**全量导入**
+组件统一从包根入口按名称导入：
+
 ```tsx
 import { Button } from 'iot-cross-ui';
-```
-
-**按需导入（推荐）**
-```tsx
-import { Button } from 'iot-cross-ui/Button';
 ```
 
 ### 计划功能（完整版本）

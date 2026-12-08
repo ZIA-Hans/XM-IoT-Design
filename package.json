@@ -11,7 +11,8 @@
       "react-native": "./dist/module/index.js",
       "import": "./dist/web/index.js",
       "default": "./dist/web/index.js"
-    }
+    },
+    "./package.json": "./package.json"
   },
   "files": [
     "src",
@@ -33,9 +34,21 @@
     "prepare": "npm run build"
   },
   "peerDependencies": {
-    "react": "*",
-    "react-dom": "*",
+    "react": ">=16.13.0",
+    "react-native": ">=0.63.0",
+    "react-dom": ">=16.13.0",
     "react-native-web": ">=0.18.0"
+  },
+  "peerDependenciesMeta": {
+    "react-native": {
+      "optional": true
+    },
+    "react-dom": {
+      "optional": true
+    },
+    "react-native-web": {
+      "optional": true
+    }
   },
   "dependencies": {},
   "resolutions": {
@@ -90,7 +103,12 @@
     "source": "src",
     "output": "dist",
     "targets": [
-      "module"
+      [
+        "module",
+        {
+          "jsxRuntime": "classic"
+        }
+      ]
     ]
   },
   "eslintIgnore": [

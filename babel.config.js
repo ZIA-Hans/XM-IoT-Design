@@ -9,7 +9,8 @@ module.exports = {
       },
       modules: false // 保持ES模块以便webpack处理
     }],
-    '@babel/preset-react',
+    // 使用经典 JSX 转换，兼容 React 16.13（RN 0.63）没有 react/jsx-runtime 的情况
+    ['@babel/preset-react', { runtime: 'classic' }],
     '@babel/preset-typescript',
   ],
   plugins: [
