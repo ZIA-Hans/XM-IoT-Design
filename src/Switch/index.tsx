@@ -1,12 +1,14 @@
-import React, { useState, useEffect } from 'react';
-import { 
-  TouchableOpacity, 
-  View, 
-  Animated, 
-  StyleSheet, 
+import React, { useState, useEffect, useRef } from 'react';
+import {
+  TouchableOpacity,
+  View,
+  Animated,
+  StyleSheet,
   Platform,
-  Easing 
+  Easing,
+  I18nManager,
 } from 'react-native';
+import type { StyleProp, ViewStyle } from 'react-native';
 
 /**
  * Switch 开关组件属性接口
@@ -25,11 +27,13 @@ export interface SwitchProps {
   /** 颜色变体 */
   variant?: 'primary' | 'success' | 'warning' | 'error';
   /** 自定义样式 */
-  style?: any;
+  style?: StyleProp<ViewStyle>;
   /** 测试标识 */
   testID?: string;
   /** 加载状态 */
   loading?: boolean;
+  /** 无障碍标签，供读屏软件朗读 */
+  accessibilityLabel?: string;
 }
 
 /**
@@ -37,7 +41,7 @@ export interface SwitchProps {
  */
 const colors = {
   primary: '#007AFF',
-  success: '#28A745', 
+  success: '#28A745',
   warning: '#FFC107',
   error: '#DC3545',
   disabled: '#E9ECEF',
@@ -47,8 +51,37 @@ const colors = {
 };
 
 /**
+ * 轨道边框宽度
+ */
+const BORDER_WIDTH = 1;
+
+/**
+ * 尺寸配置
+ */
+const sizeConfigs = {
+  small: {
+    width: 36,
+    height: 20,
+    thumbSize: 16,
+    padding: 2,
+  },
+  medium: {
+    width: 44,
+    height: 24,
+    thumbSize: 20,
+    padding: 2,
+  },
+  large: {
+    width: 52,
+    height: 28,
+    thumbSize: 24,
+    padding: 2,
+  },
+};
+
+/**
  * Switch 开关组件
- * 
+ *
  * 支持受控和非受控模式，提供平滑的动画效果和多种样式变体
  * 完全兼容 React 和 React Native 平台
  */
@@ -62,16 +95,28 @@ export const Switch: React.FC<SwitchProps> = ({
   style,
   testID,
   loading = false,
+  accessibilityLabel,
 }) => {
   // 内部状态管理（非受控模式）
   const [internalValue, setInternalValue] = useState(defaultValue);
-  
+
   // 判断是否为受控模式
   const isControlled = value !== undefined;
   const currentValue = isControlled ? value : internalValue;
-  
-  // 动画值
-  const [animatedValue] = useState(new Animated.Value(currentValue ? 1 : 0));
+
+  // 动画值（使用 ref 保持实例稳定，避免每次渲染重复创建）
+  const animatedValueRef = useRef<Animated.Value | null>(null);
+  if (animatedValueRef.current === null) {
+    animatedValueRef.current = new Animated.Value(currentValue ? 1 : 0);
+  }
+  const animatedValue = animatedValueRef.current;
+
+  // 受控模式下同步内部状态，确保切换为非受控模式时状态连续
+  useEffect(() => {
+    if (isControlled) {
+      setInternalValue(currentValue);
+    }
+  }, [currentValue, isControlled]);
 
   // 监听值变化，更新动画
   useEffect(() => {
@@ -79,36 +124,15 @@ export const Switch: React.FC<SwitchProps> = ({
       toValue: currentValue ? 1 : 0,
       duration: 200,
       easing: Easing.bezier(0.4, 0.0, 0.2, 1),
-      useNativeDriver: false,
+      // Web 端没有原生动画驱动；原生端仅动画 opacity 与 transform，可使用原生驱动
+      useNativeDriver: Platform.OS !== 'web',
     }).start();
   }, [currentValue, animatedValue]);
 
   /**
    * 获取尺寸配置
    */
-  const getSizeConfig = () => {
-    const sizeConfigs = {
-      small: {
-        width: 36,
-        height: 20,
-        thumbSize: 16,
-        padding: 2,
-      },
-      medium: {
-        width: 44,
-        height: 24,
-        thumbSize: 20,
-        padding: 2,
-      },
-      large: {
-        width: 52,
-        height: 28,
-        thumbSize: 24,
-        padding: 2,
-      },
-    };
-    return sizeConfigs[size];
-  };
+  const getSizeConfig = () => sizeConfigs[size];
 
   /**
    * 获取颜色配置
@@ -143,32 +167,20 @@ export const Switch: React.FC<SwitchProps> = ({
   };
 
   /**
-   * 获取轨道样式
+   * 获取轨道容器样式
    */
   const getTrackStyle = () => {
     const sizeConfig = getSizeConfig();
-    const colorConfig = getColorConfig();
-
-    // 背景色动画
-    const backgroundColor = animatedValue.interpolate({
-      inputRange: [0, 1],
-      outputRange: [colorConfig.inactiveColor, colorConfig.activeColor],
-    });
 
     return StyleSheet.flatten([
       {
         width: sizeConfig.width,
         height: sizeConfig.height,
         borderRadius: sizeConfig.height / 2,
-        backgroundColor,
-        borderWidth: 1,
-        borderColor: currentValue ? colorConfig.activeColor : colors.border,
-        padding: sizeConfig.padding,
-        justifyContent: 'center',
+        position: 'relative' as const,
         // Web端特殊样式
         ...(Platform.OS === 'web' && {
           cursor: disabled || loading ? 'not-allowed' : 'pointer',
-          transition: 'border-color 0.2s ease',
         }),
       },
       style,
@@ -176,22 +188,75 @@ export const Switch: React.FC<SwitchProps> = ({
   };
 
   /**
+   * 获取轨道层公共样式
+   */
+  const getTrackLayerBaseStyle = () => {
+    const sizeConfig = getSizeConfig();
+
+    return {
+      position: 'absolute' as const,
+      top: 0,
+      right: 0,
+      bottom: 0,
+      left: 0,
+      borderRadius: sizeConfig.height / 2,
+      borderWidth: BORDER_WIDTH,
+    };
+  };
+
+  /**
+   * 获取未激活轨道层样式
+   */
+  const getInactiveTrackStyle = () => {
+    const colorConfig = getColorConfig();
+
+    return {
+      ...getTrackLayerBaseStyle(),
+      borderColor: colors.border,
+      backgroundColor: colorConfig.inactiveColor,
+    };
+  };
+
+  /**
+   * 获取激活轨道层样式
+   * 通过透明度过渡同时实现背景色与边框色的平滑动画，且兼容原生驱动
+   */
+  const getActiveTrackStyle = () => {
+    const colorConfig = getColorConfig();
+
+    return {
+      ...getTrackLayerBaseStyle(),
+      borderColor: colorConfig.activeColor,
+      backgroundColor: colorConfig.activeColor,
+    };
+  };
+
+  /**
    * 获取滑块样式
    */
   const getThumbStyle = () => {
     const sizeConfig = getSizeConfig();
+    const thumbInset = BORDER_WIDTH + sizeConfig.padding;
+    // 计入轨道边框宽度，避免滑块位移后压到边框
+    const travel = Math.max(
+      0,
+      sizeConfig.width - sizeConfig.thumbSize - thumbInset * 2
+    );
 
     // 位置动画
-    const translateX = animatedValue.interpolate({
+    const translateXRaw = animatedValue.interpolate({
       inputRange: [0, 1],
-      outputRange: [0, sizeConfig.width - sizeConfig.thumbSize - sizeConfig.padding * 2],
+      outputRange: [0, travel],
     });
+    const translateX = I18nManager.isRTL
+      ? Animated.multiply(translateXRaw, -1)
+      : translateXRaw;
 
     // 阴影样式
-    const shadowStyle = Platform.OS === 'web' 
-      ? { 
-          boxShadow: '0 2px 4px rgba(0, 0, 0, 0.2)' 
-        } 
+    const shadowStyle = Platform.OS === 'web'
+      ? {
+          boxShadow: '0 2px 4px rgba(0, 0, 0, 0.2)',
+        }
       : {
           shadowColor: '#000',
           shadowOffset: { width: 0, height: 2 },
@@ -201,6 +266,11 @@ export const Switch: React.FC<SwitchProps> = ({
         };
 
     return {
+      position: 'absolute' as const,
+      top: (sizeConfig.height - sizeConfig.thumbSize) / 2,
+      left: I18nManager.isRTL
+        ? sizeConfig.width - sizeConfig.thumbSize - thumbInset
+        : thumbInset,
       width: sizeConfig.thumbSize,
       height: sizeConfig.thumbSize,
       borderRadius: sizeConfig.thumbSize / 2,
@@ -217,15 +287,25 @@ export const Switch: React.FC<SwitchProps> = ({
     if (disabled || loading) return;
 
     const newValue = !currentValue;
-    
+
     // 非受控模式更新内部状态
     if (!isControlled) {
       setInternalValue(newValue);
     }
-    
+
     // 触发回调
     onChange?.(newValue);
   };
+
+  // react-native-web 0.19 不再将 accessibilityState 映射为 ARIA 属性，Web 端显式提供 aria-* 状态
+  const webAccessibilityProps =
+    Platform.OS === 'web'
+      ? ({
+          'aria-checked': !!currentValue,
+          'aria-disabled': disabled || loading,
+          'aria-busy': loading,
+        } as Record<string, boolean>)
+      : {};
 
   return (
     <TouchableOpacity
@@ -233,10 +313,22 @@ export const Switch: React.FC<SwitchProps> = ({
       disabled={disabled || loading}
       testID={testID}
       activeOpacity={0.8}
+      accessibilityRole="switch"
+      accessibilityState={{
+        checked: !!currentValue,
+        disabled: disabled || loading,
+        busy: loading,
+      }}
+      accessibilityLabel={accessibilityLabel}
+      {...webAccessibilityProps}
     >
-      <Animated.View style={getTrackStyle()}>
+      <View style={getTrackStyle()}>
+        <View style={getInactiveTrackStyle()} />
+        <Animated.View
+          style={[getActiveTrackStyle(), { opacity: animatedValue }]}
+        />
         <Animated.View style={getThumbStyle()} />
-      </Animated.View>
+      </View>
     </TouchableOpacity>
   );
 };
