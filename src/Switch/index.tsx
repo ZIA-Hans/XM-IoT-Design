@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import {
   TouchableOpacity,
   View,
@@ -80,6 +80,23 @@ const sizeConfigs = {
 };
 
 /**
+ * 判断当前是否处于 RTL 布局
+ * Web 端读取文档方向（react-native-web 0.19 未实现 I18nManager.isRTL）
+ */
+const getIsRTL = () => {
+  if (Platform.OS === 'web') {
+    if (typeof document === 'undefined') {
+      return false;
+    }
+    return (
+      document.documentElement.dir === 'rtl' ||
+      getComputedStyle(document.documentElement).direction === 'rtl'
+    );
+  }
+  return I18nManager.isRTL;
+};
+
+/**
  * Switch 开关组件
  *
  * 支持受控和非受控模式，提供平滑的动画效果和多种样式变体
@@ -128,6 +145,25 @@ export const Switch: React.FC<SwitchProps> = ({
       useNativeDriver: Platform.OS !== 'web',
     }).start();
   }, [currentValue, animatedValue]);
+
+  // 当前布局方向与滑块位移参数
+  const isRTL = getIsRTL();
+  const sizeConfig = sizeConfigs[size];
+  const thumbInset = BORDER_WIDTH + sizeConfig.padding;
+  // 计入轨道边框宽度，避免滑块位移后压到边框
+  const thumbTravel = Math.max(
+    0,
+    sizeConfig.width - sizeConfig.thumbSize - thumbInset * 2
+  );
+
+  // 滑块位移动画节点（参数稳定时复用，避免每次渲染重新创建原生动画节点）
+  const thumbTranslateX = useMemo(() => {
+    const translateXRaw = animatedValue.interpolate({
+      inputRange: [0, 1],
+      outputRange: [0, thumbTravel],
+    });
+    return isRTL ? Animated.multiply(translateXRaw, -1) : translateXRaw;
+  }, [animatedValue, isRTL, thumbTravel]);
 
   /**
    * 获取尺寸配置
@@ -235,23 +271,6 @@ export const Switch: React.FC<SwitchProps> = ({
    * 获取滑块样式
    */
   const getThumbStyle = () => {
-    const sizeConfig = getSizeConfig();
-    const thumbInset = BORDER_WIDTH + sizeConfig.padding;
-    // 计入轨道边框宽度，避免滑块位移后压到边框
-    const travel = Math.max(
-      0,
-      sizeConfig.width - sizeConfig.thumbSize - thumbInset * 2
-    );
-
-    // 位置动画
-    const translateXRaw = animatedValue.interpolate({
-      inputRange: [0, 1],
-      outputRange: [0, travel],
-    });
-    const translateX = I18nManager.isRTL
-      ? Animated.multiply(translateXRaw, -1)
-      : translateXRaw;
-
     // 阴影样式
     const shadowStyle = Platform.OS === 'web'
       ? {
@@ -268,14 +287,16 @@ export const Switch: React.FC<SwitchProps> = ({
     return {
       position: 'absolute' as const,
       top: (sizeConfig.height - sizeConfig.thumbSize) / 2,
-      left: I18nManager.isRTL
-        ? sizeConfig.width - sizeConfig.thumbSize - thumbInset
-        : thumbInset,
+      // 原生端 RTL 下由 RN 自动将 left 映射为 start，Web 端需要手动镜像物理位置
+      left:
+        Platform.OS === 'web' && isRTL
+          ? sizeConfig.width - sizeConfig.thumbSize - thumbInset
+          : thumbInset,
       width: sizeConfig.thumbSize,
       height: sizeConfig.thumbSize,
       borderRadius: sizeConfig.thumbSize / 2,
       backgroundColor: colors.white,
-      transform: [{ translateX }],
+      transform: [{ translateX: thumbTranslateX }],
       ...shadowStyle,
     };
   };
