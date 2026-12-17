@@ -135,6 +135,7 @@ export function useCarousel(options: UseCarouselOptions): UseCarouselResult {
   const readyRef = useRef(false);
   const canonicalTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const settleTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const flightTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const canonicalRetryRef = useRef(0);
   // 最近一次对外通知的索引;初始值取初始索引,避免挂载后首次 goTo(当前页) 触发多余的 onChange
   const lastCommittedRef = useRef<number>(activeIndex);
@@ -225,6 +226,17 @@ export function useCarousel(options: UseCarouselOptions): UseCarouselResult {
     }, CANONICALIZE_DELAY);
   }, []);
 
+  /** 清除当前程序化导航状态及其超时兜底定时器 */
+  const clearFlight = useCallback(() => {
+    flightRef.current = null;
+    if (flightTimerRef.current) {
+      clearTimeout(flightTimerRef.current);
+      flightTimerRef.current = null;
+    }
+  }, []);
+
+  const resolveFlightRef = useRef<(emitActual: boolean) => void>(() => {});
+
   /** 结束当前的程序化动画导航 */
   const resolveFlight = useCallback(
     (emitActual: boolean) => {
@@ -240,22 +252,27 @@ export function useCarousel(options: UseCarouselOptions): UseCarouselResult {
         // 尚未滚到目标页:保留导航过程,等它自然完成;
         // 超时(动画被打断且不再有滚动事件)后按实际位置收尾
         if (Date.now() - flight.startedAt > FLIGHT_TIMEOUT_MS) {
-          flightRef.current = null;
+          clearFlight();
           const logical = mapPhysicalToLogical(physicalRef.current);
-          setIndexState(logical);
-          emitLogical(logical);
+          commitIndex(logical, true);
         }
         return;
       }
-      flightRef.current = null;
+      clearFlight();
       if (emitActual) commitIndex(flight.targetLogical, true);
     },
-    [mapPhysicalToLogical, setIndexState, emitLogical, commitIndex],
+    [clearFlight, mapPhysicalToLogical, commitIndex],
   );
+  resolveFlightRef.current = resolveFlight;
 
-  /** 开启一次程序化动画导航 */
+  /** 开启一次程序化动画导航;即使后续不再有滚动事件,也会在超时后按实际位置收尾 */
   const beginFlight = useCallback((targetPhysical: number, targetLogical: number) => {
+    if (flightTimerRef.current) clearTimeout(flightTimerRef.current);
     flightRef.current = { targetPhysical, targetLogical, startedAt: Date.now() };
+    flightTimerRef.current = setTimeout(() => {
+      flightTimerRef.current = null;
+      resolveFlightRef.current(true);
+    }, FLIGHT_TIMEOUT_MS + 50);
   }, []);
 
   /**
@@ -316,12 +333,25 @@ export function useCarousel(options: UseCarouselOptions): UseCarouselResult {
       const n = countRef.current;
       if (n === 0) return;
       const target = clampIndex(index, n);
-      commitIndex(target, true);
       const targetPhysical = physicalIndexOf(target);
-      if (animated) beginFlight(targetPhysical, target);
-      scrollToPhysical(targetPhysical, animated);
+      const axisSize = horizontalRef.current ? sizeRef.current.width : sizeRef.current.height;
+      const offset = offsetRef.current;
+      const alreadyAtTarget =
+        physicalRef.current === targetPhysical &&
+        (offset === null ||
+          axisSize <= 0 ||
+          Math.abs(offset - targetPhysical * axisSize) <= SNAP_EPSILON);
+      commitIndex(target, true);
+      if (!animated || alreadyAtTarget) {
+        // 无动画跳转或已在目标页中心:不启动导航过程,并清掉可能残留的旧导航
+        clearFlight();
+        scrollToPhysical(targetPhysical, false);
+        return;
+      }
+      beginFlight(targetPhysical, target);
+      scrollToPhysical(targetPhysical, true);
     },
-    [commitIndex, physicalIndexOf, beginFlight, scrollToPhysical],
+    [commitIndex, physicalIndexOf, beginFlight, clearFlight, scrollToPhysical],
   );
 
   const goNext = useCallback(() => {
@@ -389,11 +419,9 @@ export function useCarousel(options: UseCarouselOptions): UseCarouselResult {
         const atTarget = Math.abs(offset - flight.targetPhysical * axisSize) <= SNAP_EPSILON;
         if (atTarget) {
           commitIndex(flight.targetLogical, true);
-          flightRef.current = null;
-        } else {
-          // 动画途中静默跟随,不对外通知
-          commitIndex(mapPhysicalToLogical(physical), false);
+          clearFlight();
         }
+        // 动画途中保持目标索引,不跟随中间物理页更新状态或对外通知
       } else {
         const logical = mapPhysicalToLogical(physical);
         if (logical !== indexRef.current) {
@@ -410,7 +438,7 @@ export function useCarousel(options: UseCarouselOptions): UseCarouselResult {
       }
       refreshSettleTimer();
     },
-    [mapPhysicalToLogical, commitIndex, refreshSettleTimer],
+    [mapPhysicalToLogical, commitIndex, clearFlight, refreshSettleTimer],
   );
 
   const handleScrollBeginDrag = useCallback(() => {
@@ -475,9 +503,10 @@ export function useCarousel(options: UseCarouselOptions): UseCarouselResult {
     if (pageSize.width <= 0 || pageSize.height <= 0) return;
     readyRef.current = true;
     setReady(true);
+    clearFlight();
     if (physicalRef.current < 0) physicalRef.current = physicalIndexOf(indexRef.current);
     scrollToPhysical(physicalRef.current, false);
-  }, [pageSize, horizontal, physicalIndexOf, scrollToPhysical]);
+  }, [pageSize, horizontal, clearFlight, physicalIndexOf, scrollToPhysical]);
 
   // 受控模式:外部 index 变化(或数据数量变化导致目标页收敛)时滚动到目标页;
   // 内部切换引起的 props 回显(indexRef 已与目标一致)会被忽略
@@ -487,11 +516,24 @@ export function useCarousel(options: UseCarouselOptions): UseCarouselResult {
     if (n === 0) return;
     const target = clampIndex(index, n);
     if (target === lastCommittedRef.current && target === indexRef.current) return;
+    // 记录外部受控值,避免之后切回该页时被误判为回显而丢弃 onChange
+    lastCommittedRef.current = target;
     commitIndex(target, false);
     const targetPhysical = physicalIndexOf(target);
+    const axisSize = horizontalRef.current ? sizeRef.current.width : sizeRef.current.height;
+    const offset = offsetRef.current;
+    const atTarget =
+      offset !== null &&
+      axisSize > 0 &&
+      Math.abs(offset - targetPhysical * axisSize) <= SNAP_EPSILON;
+    if (atTarget) {
+      clearFlight();
+      scrollToPhysical(targetPhysical, false);
+      return;
+    }
     beginFlight(targetPhysical, target);
     scrollToPhysical(targetPhysical, true);
-  }, [index, count, commitIndex, physicalIndexOf, beginFlight, scrollToPhysical]);
+  }, [index, count, commitIndex, physicalIndexOf, beginFlight, clearFlight, scrollToPhysical]);
 
   // 数据数量变化:收敛索引并重新定位(受控模式的对齐由上面的 effect 负责)
   useEffect(() => {
@@ -501,24 +543,25 @@ export function useCarousel(options: UseCarouselOptions): UseCarouselResult {
       indexRef.current = clamped;
       setActiveIndex(clamped);
     }
-    flightRef.current = null;
+    clearFlight();
     physicalRef.current = physicalIndexOf(clamped);
     if (readyRef.current) scrollToPhysical(physicalRef.current, false);
-  }, [index, count, physicalIndexOf, scrollToPhysical]);
+  }, [index, count, clearFlight, physicalIndexOf, scrollToPhysical]);
 
   // loop 开关变化:克隆页结构变化,按当前逻辑页无动画重新定位(受控/非受控都适用)
   useLayoutEffect(() => {
     if (!readyRef.current) return; // 首帧定位由布局 effect 负责
+    clearFlight();
     physicalRef.current = physicalIndexOf(indexRef.current);
     scrollToPhysical(physicalRef.current, false);
-  }, [infinite, physicalIndexOf, scrollToPhysical]);
+  }, [infinite, clearFlight, physicalIndexOf, scrollToPhysical]);
 
   // 自动播放:悬停(Web)或拖拽期间跳过 tick
   useEffect(() => {
     if (!autoPlay || count < 2) return undefined;
     const interval = Math.max(autoPlayInterval, MIN_AUTO_PLAY_INTERVAL);
     const timer = setInterval(() => {
-      if (draggingRef.current || hoverRef.current) return;
+      if (draggingRef.current || hoverRef.current || flightRef.current) return;
       const n = countRef.current;
       if (n < 2) return;
       if (!infiniteRef.current && indexRef.current >= n - 1) {
@@ -536,6 +579,7 @@ export function useCarousel(options: UseCarouselOptions): UseCarouselResult {
     () => () => {
       if (canonicalTimerRef.current) clearTimeout(canonicalTimerRef.current);
       if (settleTimerRef.current) clearTimeout(settleTimerRef.current);
+      if (flightTimerRef.current) clearTimeout(flightTimerRef.current);
     },
     [],
   );
