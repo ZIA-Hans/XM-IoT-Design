@@ -7,6 +7,7 @@
 - 🚀 **跨端支持**: 一套代码同时支持React和React Native
 - 🎨 **多种样式**: 支持primary、secondary、success、warning、error等变体
 - 📱 **响应式设计**: 支持小、中、大三种尺寸
+- 🎠 **通用轮播**: Carousel组件支持自动播放、无缝循环、自定义指示器与箭头
 - ♿ **无障碍访问**: 内置accessibility支持
 - 🎯 **TypeScript**: 完整的TypeScript类型支持
 - 🔧 **易于使用**: 简单的API设计
@@ -104,6 +105,122 @@ import { Button } from 'iot-cross-ui';
 <Button title="Full Width" fullWidth={true} onPress={() => {}} />
 ```
 
+## 🎠 Carousel 组件(通用轮播图)
+
+一套代码同时支持 React 和 React Native 的通用轮播组件,设计目标是 **易用、易维护、拓展性好**。
+
+### 基础用法
+
+```tsx
+import React from 'react';
+import { View, Text } from 'react-native';
+import { Carousel } from 'iot-cross-ui';
+
+const banners = [
+  { color: '#4C7DF0', title: '设备总览' },
+  { color: '#3FB984', title: '能耗分析' },
+  { color: '#F5A623', title: '告警中心' },
+];
+
+export default function App() {
+  return (
+    <Carousel
+      data={banners}
+      style={{ height: 180 }}
+      renderItem={(item) => (
+        <View style={{ flex: 1, backgroundColor: item.color, justifyContent: 'center', padding: 24 }}>
+          <Text style={{ color: '#fff', fontSize: 22, fontWeight: 'bold' }}>{item.title}</Text>
+        </View>
+      )}
+    />
+  );
+}
+```
+
+不传任何配置时,组件就是一个可左右拖拽、带底部圆点指示器的轮播图。自动播放、无缝循环、切换箭头等均为可选能力:
+
+```tsx
+// 自动播放 + 无缝循环
+<Carousel data={banners} renderItem={renderBanner} autoPlay autoPlayInterval={2500} loop />
+
+// 显示左右切换箭头
+<Carousel data={banners} renderItem={renderBanner} showArrows />
+```
+
+### Props
+
+| 属性 | 类型 | 默认值 | 描述 |
+|------|------|--------|------|
+| `data` | `readonly T[]` | - | 轮播数据源 |
+| `renderItem` | `(item: T, index: number) => ReactNode` | - | 渲染每一页内容 |
+| `keyExtractor` | `(item: T, index: number) => string` | - | 自定义每一页的 key |
+| `defaultIndex` | `number` | `0` | 非受控模式的初始页索引 |
+| `index` | `number` | - | 受控模式的当前页索引 |
+| `onChange` | `(index: number) => void` | - | 页面切换回调 |
+| `loop` | `boolean` | `false` | 是否无缝循环(首尾克隆页) |
+| `orientation` | `'horizontal' \| 'vertical'` | `'horizontal'` | 滚动方向 |
+| `autoPlay` | `boolean` | `false` | 是否自动播放(非 loop 时播放到末页后回到首页) |
+| `autoPlayInterval` | `number` | `3000` | 自动播放间隔(毫秒) |
+| `pauseOnHover` | `boolean` | `true` | 鼠标悬停时暂停自动播放(仅 Web 端生效) |
+| `showsIndicator` | `boolean` | `true` | 是否显示默认圆点指示器 |
+| `indicatorPosition` | `'top' \| 'bottom'` | `'bottom'` | 默认指示器位置 |
+| `renderIndicator` | `(info: CarouselIndicatorInfo) => ReactNode` | - | 自定义指示器(替换默认圆点) |
+| `dotStyle` | `ViewStyle` | - | 默认指示器圆点样式 |
+| `activeDotStyle` | `ViewStyle` | - | 默认指示器激活圆点样式 |
+| `indicatorContainerStyle` | `ViewStyle` | - | 默认指示器容器样式 |
+| `showArrows` | `boolean` | `false` | 是否显示左右切换箭头 |
+| `renderArrow` | `(info: CarouselArrowInfo) => ReactNode` | - | 自定义箭头(替换默认箭头) |
+| `arrowStyle` | `ViewStyle` | - | 默认箭头样式 |
+| `style` | `ViewStyle` | - | 容器样式(建议显式设置宽高,默认高度 200) |
+| `contentContainerStyle` | `ViewStyle` | - | 滚动内容容器样式 |
+| `itemContainerStyle` | `ViewStyle` | - | 每一页容器样式 |
+| `testID` | `string` | - | 测试标识 |
+
+### Ref 命令式 API
+
+```tsx
+import { useRef } from 'react';
+import { Carousel, type CarouselRef } from 'iot-cross-ui';
+
+const carouselRef = useRef<CarouselRef>(null);
+
+<Carousel ref={carouselRef} data={banners} renderItem={renderBanner} />
+
+carouselRef.current?.goTo(2);      // 跳转到第 3 页
+carouselRef.current?.goNext();     // 下一页
+carouselRef.current?.goPrev();     // 上一页
+```
+
+### 受控模式
+
+```tsx
+const [page, setPage] = useState(0);
+
+<Carousel
+  data={banners}
+  renderItem={renderBanner}
+  index={page}
+  onChange={setPage}
+  showArrows
+/>
+
+<Text>当前第 {page + 1} 屏</Text>
+```
+
+### 拓展性
+
+- **替换任意内置部件**:`renderIndicator` / `renderArrow` 可以把默认圆点和箭头整体替换成自己的组件,回调参数里带有 `count`、`activeIndex`、`goTo` 等所需信息;
+- **逐层样式覆盖**:`style`、`contentContainerStyle`、`itemContainerStyle`、`dotStyle` / `activeDotStyle`、`arrowStyle` 分别覆盖容器、内容、页面与部件样式;
+- **headless 复用**:核心状态机收敛在 `useCarousel(count、index、autoPlay 等配置)` 中,需要完全自定义 UI(如缩略图导航、3D 效果)时,可以基于它自行组装滚动视图,而不必 fork 组件;
+- **受控 + 命令式并存**:既可以用 `index` + `onChange` 接入外部状态,也可以用 ref 在外部直接翻页。
+
+### 实现说明与限制
+
+- `loop` 通过首尾各渲染一页克隆实现,`data.length >= 2` 时才生效;空数据或单页数据会自动降级为静态容器;
+- 指示器与箭头为浮层(`pointerEvents="box-none"`),不会遮挡手势拖拽区域;
+- 页面尺寸跟随容器测量结果,支持容器尺寸动态变化(如旋转屏幕);
+- 暂未支持 RTL 布局,页数特别多时未做虚拟化(轮播页数通常有限,按需后续扩展)。
+
 ## 🛠️ 开发
 
 ### 环境要求
@@ -155,6 +272,7 @@ npm run lint
 ### 包含功能
 
 - ✅ Button组件
+- ✅ Carousel 通用轮播组件(自动播放 / 无缝循环 / 自定义指示器与箭头 / 受控模式)
 - ✅ 跨端支持（React + React Native）
 - ✅ 多种样式变体
 - ✅ 响应式尺寸
