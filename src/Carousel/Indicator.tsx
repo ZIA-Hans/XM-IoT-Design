@@ -1,6 +1,6 @@
 import React from 'react';
-import { StyleSheet, TouchableOpacity, View } from 'react-native';
-import type { StyleProp, ViewStyle } from 'react-native';
+import { Platform, StyleSheet, TouchableOpacity, View } from 'react-native';
+import type { StyleProp, ViewProps, ViewStyle } from 'react-native';
 import type { CarouselIndicatorPosition } from './types';
 
 interface IndicatorProps {
@@ -39,14 +39,22 @@ export const Indicator: React.FC<IndicatorProps> = ({
     >
       {Array.from({ length: count }, (_, i) => {
         const active = i === activeIndex;
+        // accessibilityState 是 RN 标准 API(原生端生效);
+        // react-native-web 0.19 不会把它映射为 aria 属性,Web 端补充显式 aria-selected
+        const webSelectedProps =
+          Platform.OS === 'web'
+            ? ({ 'aria-selected': active } as unknown as ViewProps)
+            : null;
         return (
           <TouchableOpacity
             key={i}
-            style={[styles.dot, active && [styles.activeDot, activeDotStyle], !active && dotStyle]}
+            style={[styles.dot, dotStyle, active && [styles.activeDot, activeDotStyle]]}
             onPress={() => goTo(i)}
             hitSlop={{ top: 6, bottom: 6, left: 4, right: 4 }}
             accessibilityRole="button"
             accessibilityLabel={`切换到第 ${i + 1} 页`}
+            accessibilityState={{ selected: active }}
+            {...webSelectedProps}
             testID={`carousel-dot-${i}`}
           />
         );
