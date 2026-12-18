@@ -133,6 +133,14 @@ export function useCarousel(options: UseCarouselOptions): UseCarouselResult {
   // 最近一次被确认(事件观测或确定性定位)的物理页;
   // 动画导航尚无任何滚动事件时,它就是动画的出发位置,可作为实际位置的兜底
   const lastConfirmedPhysicalRef = useRef(-1);
+  // 物理位置写入序号:用于比较"最近观测偏移"与"最近确定性定位"哪个更新,
+  // 避免无动画跳转后仍按过期的观测偏移推算实际位置
+  const positionSeqRef = useRef(0);
+  const eventSeqRef = useRef(0);
+  const deterministicSeqRef = useRef(0);
+  // 动画导航进行中收到的前进/后退命令累计值(±步数):
+  // 排队等当前导航停稳后继续执行,避免中途按中途位置重算目标导致跳页或横跨整列
+  const pendingStepRef = useRef(0);
   const flightRef = useRef<Flight | null>(null);
   const draggingRef = useRef(false);
   const hoverRef = useRef(false);
@@ -210,18 +218,28 @@ export function useCarousel(options: UseCarouselOptions): UseCarouselResult {
     if (physicalConfirmedRef.current) return physicalRef.current;
     const axisSize = horizontalRef.current ? sizeRef.current.width : sizeRef.current.height;
     const offset = offsetRef.current;
-    if (offset !== null && axisSize > 0) return Math.round(offset / axisSize);
-    // 动画尚未产生任何滚动事件:实际位置取动画出发前的确定位置
+    // 仅当观测偏移比最近一次确定性定位更新时才可信,
+    // 否则(如无动画跳转刚发生、事件尚未派发)按确定性定位的位置计算
+    if (
+      eventSeqRef.current > deterministicSeqRef.current &&
+      offset !== null &&
+      axisSize > 0
+    ) {
+      return Math.round(offset / axisSize);
+    }
+    // 动画尚未产生任何滚动事件:实际位置取动画出发前的确定位置(未定位时为 -1)
     return lastConfirmedPhysicalRef.current;
   }, []);
 
   /** 滚动到指定物理页;未完成布局时仅记录目标,等布局后再定位 */
   const scrollToPhysical = useCallback((physical: number, animated: boolean) => {
+    positionSeqRef.current += 1;
     if (animated) {
       // 动画目标要等滚动事件确认;确认前若被接管/超时收尾,实际位置取出发前的确定位置
       if (physicalConfirmedRef.current) lastConfirmedPhysicalRef.current = physicalRef.current;
     } else {
       // 非动画定位是确定性的,写入即可视为实际位置
+      deterministicSeqRef.current = positionSeqRef.current;
       lastConfirmedPhysicalRef.current = physical;
     }
     physicalRef.current = physical;
@@ -260,6 +278,8 @@ export function useCarousel(options: UseCarouselOptions): UseCarouselResult {
   }, []);
 
   const resolveFlightRef = useRef<(emitActual: boolean) => void>(() => {});
+  // 排队的前进/后退命令执行器;定义在 goNext/goPrev 之后,经 ref 供提前收尾时调用
+  const runPendingStepRef = useRef<() => void>(() => {});
 
   /** 结束当前的程序化动画导航 */
   const resolveFlight = useCallback(
@@ -277,17 +297,28 @@ export function useCarousel(options: UseCarouselOptions): UseCarouselResult {
         // 超时(动画被打断且不再有滚动事件)后按实际位置收尾
         if (Date.now() - flight.startedAt > FLIGHT_TIMEOUT_MS) {
           clearFlight();
-          // 收尾按实际位置计算:动画途中 physicalRef 是乐观目标值,不能直接采用
-          const physical = currentPhysical();
+          // 收尾按实际位置计算:动画途中 physicalRef 是乐观目标值,不能直接采用;
+          // 布局前开始的导航从未实际滚动过(无任何已确认位置),此时保留目标页
+          let physical = currentPhysical();
+          if (physical < 0) physical = flight.targetPhysical;
+          positionSeqRef.current += 1;
+          deterministicSeqRef.current = positionSeqRef.current;
           physicalRef.current = physical;
           physicalConfirmedRef.current = true;
           lastConfirmedPhysicalRef.current = physical;
           commitIndex(mapPhysicalToLogical(physical), true);
+          runPendingStepRef.current();
         }
         return;
       }
       clearFlight();
-      if (emitActual) commitIndex(flight.targetLogical, true);
+      if (emitActual) {
+        commitIndex(flight.targetLogical, true);
+        runPendingStepRef.current();
+      } else {
+        // 用户接管滚动:排队中的前进/后退命令作废
+        pendingStepRef.current = 0;
+      }
     },
     [clearFlight, mapPhysicalToLogical, commitIndex, currentPhysical],
   );
@@ -370,16 +401,35 @@ export function useCarousel(options: UseCarouselOptions): UseCarouselResult {
           axisSize <= 0 ||
           Math.abs(offset - targetPhysical * axisSize) <= SNAP_EPSILON);
       commitIndex(target, true);
+      // 直接跳转取代排队中的前进/后退命令
+      pendingStepRef.current = 0;
       if (!animated || alreadyAtTarget) {
         // 无动画跳转或已在目标页中心:不启动导航过程,并清掉可能残留的旧导航
         clearFlight();
         scrollToPhysical(targetPhysical, false);
         return;
       }
+      // 视图停在首尾克隆页上时,先无动画校正到内容相同的规范页(视觉无跳变)再动画前往目标,
+      // 避免动画从克隆页出发横跨整列页面(与 goNext/goPrev 的处理一致)
+      if (infiniteRef.current && !flightRef.current) {
+        const current = currentPhysical();
+        if (current >= 0) {
+          const canonical = canonicalPhysicalOf(current);
+          if (canonical !== current) scrollToPhysical(canonical, false);
+        }
+      }
       beginFlight(targetPhysical, target);
       scrollToPhysical(targetPhysical, true);
     },
-    [commitIndex, physicalIndexOf, beginFlight, clearFlight, scrollToPhysical],
+    [
+      commitIndex,
+      physicalIndexOf,
+      beginFlight,
+      clearFlight,
+      scrollToPhysical,
+      canonicalPhysicalOf,
+      currentPhysical,
+    ],
   );
 
   const goNext = useCallback(() => {
@@ -396,7 +446,12 @@ export function useCarousel(options: UseCarouselOptions): UseCarouselResult {
     }
     // loop:以当前实际物理位置为基准向前进一页(可能进入首部克隆页),停稳后再校正回规范页;
     // 若正停在首尾克隆页上,先无动画校正到内容相同的规范页(视觉无跳变)再前进,
-    // 避免动画从克隆页出发横跨整列页面
+    // 避免动画从克隆页出发横跨整列页面;
+    // 若上一次动画导航尚未停稳,本次命令排队累计,待其停稳后继续(快速连按等价于连续多步)
+    if (flightRef.current) {
+      pendingStepRef.current = Math.min(pendingStepRef.current + 1, n);
+      return;
+    }
     const current = currentPhysical();
     const canonical = current >= 0 ? canonicalPhysicalOf(current) : physicalIndexOf(indexRef.current);
     const targetPhysical = canonical + 1;
@@ -422,7 +477,12 @@ export function useCarousel(options: UseCarouselOptions): UseCarouselResult {
     }
     // loop:以当前实际物理位置为基准向后退一页(可能进入尾部克隆页),停稳后再校正回规范页;
     // 若正停在首尾克隆页上,先无动画校正到内容相同的规范页(视觉无跳变)再后退,
-    // 避免动画从克隆页出发横跨整列页面
+    // 避免动画从克隆页出发横跨整列页面;
+    // 若上一次动画导航尚未停稳,本次命令排队累计,待其停稳后继续(快速连按等价于连续多步)
+    if (flightRef.current) {
+      pendingStepRef.current = Math.max(pendingStepRef.current - 1, -n);
+      return;
+    }
     const current = currentPhysical();
     const canonical = current >= 0 ? canonicalPhysicalOf(current) : physicalIndexOf(indexRef.current);
     const targetPhysical = canonical - 1;
@@ -436,9 +496,21 @@ export function useCarousel(options: UseCarouselOptions): UseCarouselResult {
 
   // 自动播放的定时器里通过 ref 调用最新的导航方法,避免闭包过期
   const goNextRef = useRef(goNext);
+  const goPrevRef = useRef(goPrev);
   const goToRef = useRef(goTo);
   goNextRef.current = goNext;
+  goPrevRef.current = goPrev;
   goToRef.current = goTo;
+
+  /** 执行排队中的前进/后退命令(动画导航停稳后调用) */
+  const runPendingStep = useCallback(() => {
+    const step = pendingStepRef.current;
+    if (step === 0) return;
+    pendingStepRef.current = 0;
+    if (step > 0) goNextRef.current();
+    else goPrevRef.current();
+  }, []);
+  runPendingStepRef.current = runPendingStep;
 
   const handleScroll = useCallback(
     (event: NativeSyntheticEvent<NativeScrollEvent>) => {
@@ -450,6 +522,8 @@ export function useCarousel(options: UseCarouselOptions): UseCarouselResult {
       const n = countRef.current;
       if (n === 0) return;
       const physical = Math.round(offset / axisSize);
+      positionSeqRef.current += 1;
+      eventSeqRef.current = positionSeqRef.current;
       physicalRef.current = physical;
       physicalConfirmedRef.current = true;
       lastConfirmedPhysicalRef.current = physical;
@@ -477,8 +551,12 @@ export function useCarousel(options: UseCarouselOptions): UseCarouselResult {
         canonicalizeRef.current();
       }
       refreshSettleTimer();
+      // 本次事件若使动画导航停稳(且已完成克隆页校正),继续执行排队中的前进/后退命令
+      if (pendingStepRef.current !== 0 && !flightRef.current && !draggingRef.current) {
+        runPendingStep();
+      }
     },
-    [mapPhysicalToLogical, commitIndex, clearFlight, refreshSettleTimer],
+    [mapPhysicalToLogical, commitIndex, clearFlight, refreshSettleTimer, runPendingStep],
   );
 
   const handleScrollBeginDrag = useCallback(() => {
@@ -488,6 +566,8 @@ export function useCarousel(options: UseCarouselOptions): UseCarouselResult {
     // 并立即同步给外部,避免拖拽未跨页时父组件状态一直停留在旧值
     resolveFlight(false);
     const physical = currentPhysical();
+    positionSeqRef.current += 1;
+    deterministicSeqRef.current = positionSeqRef.current;
     physicalRef.current = physical;
     physicalConfirmedRef.current = true;
     lastConfirmedPhysicalRef.current = physical;
@@ -597,6 +677,9 @@ export function useCarousel(options: UseCarouselOptions): UseCarouselResult {
       // 等数据恢复后(即使尺寸不变、ScrollView 重新挂载)再由布局/受控/数量 effect
       // 重新定位到保留的页码
       clearFlight();
+      pendingStepRef.current = 0;
+      positionSeqRef.current += 1;
+      deterministicSeqRef.current = positionSeqRef.current;
       physicalRef.current = -1;
       physicalConfirmedRef.current = false;
       lastConfirmedPhysicalRef.current = -1;
@@ -613,6 +696,7 @@ export function useCarousel(options: UseCarouselOptions): UseCarouselResult {
       lastCommittedRef.current = clamped;
     }
     clearFlight();
+    pendingStepRef.current = 0;
     physicalRef.current = physicalIndexOf(clamped);
     physicalConfirmedRef.current = true;
     if (readyRef.current) scrollToPhysical(physicalRef.current, false);
@@ -622,6 +706,7 @@ export function useCarousel(options: UseCarouselOptions): UseCarouselResult {
   useLayoutEffect(() => {
     if (!readyRef.current) return; // 首帧定位由布局 effect 负责
     clearFlight();
+    pendingStepRef.current = 0;
     physicalRef.current = physicalIndexOf(indexRef.current);
     scrollToPhysical(physicalRef.current, false);
   }, [infinite, clearFlight, physicalIndexOf, scrollToPhysical]);
