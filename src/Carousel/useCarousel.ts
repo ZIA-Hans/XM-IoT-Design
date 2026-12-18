@@ -502,11 +502,11 @@ export function useCarousel(options: UseCarouselOptions): UseCarouselResult {
   goPrevRef.current = goPrev;
   goToRef.current = goTo;
 
-  /** 执行排队中的前进/后退命令(动画导航停稳后调用) */
+  /** 执行排队中的前进/后退命令(动画导航停稳后调用);每次只执行一步,剩余步数留待后续停稳继续链式执行 */
   const runPendingStep = useCallback(() => {
     const step = pendingStepRef.current;
     if (step === 0) return;
-    pendingStepRef.current = 0;
+    pendingStepRef.current = step > 0 ? step - 1 : step + 1;
     if (step > 0) goNextRef.current();
     else goPrevRef.current();
   }, []);
